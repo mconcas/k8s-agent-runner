@@ -1,0 +1,31 @@
+# Egress boundary for runner pods: DNS and the local namespace, nothing else.
+#
+# This is inert unless the cluster runs a CNI that implements NetworkPolicy.
+# Minikube's default bridge CNI does not: it accepts the object and ignores it.
+# Start Minikube with `--cni=calico` to make this real, and confirm with
+# `make netpol-check` rather than assuming.
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: runner-egress
+  namespace: agent-workspace
+spec:
+  podSelector:
+    matchLabels:
+      app: agent-runner
+  policyTypes: ["Egress"]
+  egress:
+    - to:
+        - namespaceSelector:
+            matchLabels:
+              kubernetes.io/metadata.name: kube-system
+          podSelector:
+            matchLabels:
+              k8s-app: kube-dns
+      ports:
+        - protocol: UDP
+          port: 53
+        - protocol: TCP
+          port: 53
+    - to:
+        - podSelector: {}

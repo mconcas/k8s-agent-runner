@@ -1,0 +1,60 @@
+# Stage 3: least privilege for the orchestrator.
+#
+# Role, not ClusterRole. A Role is confined to one namespace; a ClusterRole
+# applies cluster-wide.
+#
+# The verbs below were not chosen for comfort. Start from zero and add one only
+# when something demonstrably breaks. `make stage3` asserts both what is granted
+# and what is denied.
+---
+apiVersion: v1
+kind: ServiceAccount
+metadata:
+  name: agent-runner
+  namespace: agent-workspace
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: Role
+metadata:
+  name: agent-runner
+  namespace: agent-workspace
+rules:
+  # Create the ephemeral Jobs, inspect them, clean them up.
+  - apiGroups: ["batch"]
+    resources: ["jobs"]
+    verbs: ["create", "get", "list", "delete"]
+
+  # Read the Job's status subresource. This is how we know it finished.
+  - apiGroups: ["batch"]
+    resources: ["jobs/status"]
+    verbs: ["get"]
+
+  # Find the pod a Job spawned.
+  - apiGroups: [""]
+    resources: ["pods"]
+    verbs: ["get", "list"]
+
+  # Retrieve the dead pod's output. Without this, stage 2 cannot work.
+  - apiGroups: [""]
+    resources: ["pods/log"]
+    verbs: ["get"]
+
+  # Deliberately absent, and staying absent:
+  #   secrets            the agent has no business reading credentials
+  #   pods/exec          would let the LLM enter running containers
+  #   deployments        this agent does not manage the cluster
+  #   any ClusterRole    no cross-namespace reach, ever
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: RoleBinding
+metadata:
+  name: agent-runner
+  namespace: agent-workspace
+subjects:
+  - kind: ServiceAccount
+    name: agent-runner
+    namespace: agent-workspace
+roleRef:
+  kind: Role
+  name: agent-runner
+  apiGroup: rbac.authorization.k8s.io

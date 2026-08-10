@@ -1,0 +1,12 @@
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: agent-workspace
+  labels:
+    # Pod Security Standards, enforced by the API server. A runner pod that
+    # loses its securityContext is rejected at admission instead of quietly
+    # starting as root.
+    pod-security.kubernetes.io/enforce: restricted
+    pod-security.kubernetes.io/enforce-version: latest
+    pod-security.kubernetes.io/audit: restricted
+    pod-security.kubernetes.io/warn: restricted
